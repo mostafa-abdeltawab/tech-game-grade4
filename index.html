@@ -133,6 +133,14 @@ h3{font-size:18px;margin:20px 0 8px;display:flex;align-items:center;gap:8px;line
 
 .chead{display:flex;align-items:center;gap:10px;margin-top:2px}
 .chead svg{color:var(--ink);flex:none}
+.intro-ov{position:fixed;inset:0;background:rgba(20,17,18,.88);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+.intro-box{background:#000;border-radius:18px;max-width:430px;width:100%;position:relative;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.intro-box video{width:100%;display:block;aspect-ratio:9/16;max-height:80vh;background:#000}
+.intro-skip{position:absolute;top:10px;inset-inline-end:10px;background:rgba(255,255,255,.94);color:#251f21;border:0;border-radius:999px;padding:10px 18px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;min-height:44px}
+.intro-skip:hover{background:#fff}
+.intro-fallback{padding:18px 18px 8px;color:#fff;font-size:16px;line-height:1.9}
+.intro-fallback h4{margin:0 0 8px;font-size:18px}
+.intro-foot{padding:6px 14px 14px;color:rgba(255,255,255,.75);font-size:13px;text-align:center}
 </style>
 </head>
 <body>
@@ -246,6 +254,7 @@ function renderHome(){
     if (l.unit !== lastUnit) {
       lastUnit = l.unit;
       html += '<h3><span class="ubadge'+(l.unit===2?' u2':'')+'">'+l.unit+'</span> الوحدة '+(l.unit===1?'الأولى':'الثانية')+': '+(l.unit===1?'دور تكنولوجيا المعلومات في حياتنا':'احتياطات الأمن والسلامة الرقمية')+'</h3>';
+      html += '<button class="tile" data-act="intro" data-unit="'+l.unit+'"><span class="ticon">'+icon('slides',26)+'</span><span class="tbody"><span class="tno">مقدمة الوحدة · ٤٠ ثانية</span><span class="tname">شوف الوحدة قبل ما تبدأ</span><span class="tmeta">شرح صوتي بالمصري</span></span></button>';
     }
     const learn = progress.stars[l.id+'-learn']||0, practice = progress.stars[l.id+'-practice']||0, seen = progress.cards[l.id]||0;
     html += '<button class="tile" data-act="cards" data-id="'+l.id+'"><span class="ticon">'+icon(l.icon,26)+'</span><span class="tbody"><span class="tno">الدرس '+l.no+'</span><span class="tname">'+esc(l.title)+'</span><span class="tmeta">'+l.facts.length+' معلومات · '+(l.learn.length+l.practice.length)+' سؤال'+(seen?(' · شفت '+seen+' من '+l.facts.length+' بطاقة'):'')+'</span></span><span class="tstars"><span>تحدي '+starText(learn)+'</span><span>تثبيت '+starText(practice)+'</span></span></button>';
@@ -263,6 +272,40 @@ function renderHome(){
   app.innerHTML = html;
 }
 
+
+const INTRO = {
+  1: { src: 'unit1-intro.mp4', title: 'الوحدة الأولى: دور تكنولوجيا المعلومات في حياتنا', text: 'الوحدة الأولى بتوريك التكنولوجيا وهي شغالة حواليك: أدوات بتكشف اللي تحت الأرض من غير حفر، وإيه اللي جوه الكمبيوتر من إدخال ومعالجة وإخراج، ومين بيدير الجهاز، وإزاي التكنولوجيا بتساعد أصحاب الاحتياجات الخاصة، وإزاي تحل مشكلة الجهاز لوحدك، وفي الآخر إزاي تجمع بيانات صحيحة وتحللها.' },
+  2: { src: 'unit2-intro.mp4', title: 'الوحدة الثانية: احتياطات الأمن والسلامة الرقمية', text: 'الوحدة الثانية بتعلمك تحمي نفسك على الإنترنت: بياناتك الشخصية، والرسائل المزعجة، والحجب، وإعدادات الخصوصية، والروابط، والتنزيل الآمن، وإيه الصح وإيه الغلط في الاستخدام، والقانون، والبحث بأمان، ومين يساعدك لو حصلك مشكلة، وكلمة المرور القوية والفيروسات.' }
+};
+function showIntro(unit, done){
+  const info = INTRO[unit];
+  if (!info) { if (done) done(); return; }
+  const ov = document.createElement('div');
+  ov.className = 'intro-ov';
+  ov.innerHTML = '<div class="intro-box"><video playsinline controls preload="metadata" src="' + info.src + '"></video>' +
+    '<button class="intro-skip" type="button">عدّي</button>' +
+    '<div class="intro-fallback" hidden><h4>' + info.title + '</h4>' + info.text + '</div>' +
+    '<div class="intro-foot">مقدمة الوحدة · شرح صوتي</div></div>';
+  document.body.appendChild(ov);
+  const v = ov.querySelector('video');
+  const fb = ov.querySelector('.intro-fallback');
+  let closed = false;
+  function close(){
+    if (closed) return;
+    closed = true;
+    try { v.pause(); } catch(e) {}
+    ov.remove();
+    progress.intro = progress.intro || {};
+    progress.intro[unit] = 1;
+    save();
+    if (done) done();
+  }
+  v.addEventListener('error', function(){ v.style.display = 'none'; fb.hidden = false; });
+  ov.querySelector('.intro-skip').addEventListener('click', close);
+  v.addEventListener('ended', close);
+  try { const p = v.play(); if (p && p.catch) p.catch(function(){}); } catch(e) {}
+}
+
 const animObserver = (typeof IntersectionObserver !== 'undefined') ? new IntersectionObserver(function(entries){
   entries.forEach(function(e){ if (e.isIntersecting) e.target.classList.add('on'); else e.target.classList.remove('on'); });
 }, {threshold: 0.15}) : null;
@@ -274,6 +317,8 @@ function observeAnims(){
 let cardsState = {lesson:null, index:0, seen:[]};
 function openCards(lessonId){
   const l = lessons.filter(x=>x.id===lessonId)[0];
+  progress.intro = progress.intro || {};
+  if (!progress.intro[l.unit]) { showIntro(l.unit, function(){ openCards(lessonId); }); return; }
   const seen = Math.min(progress.cards[lessonId]||0, l.facts.length);
   const list = []; for (let i=0;i<seen;i++) list.push(i);
   const idx = Math.min(seen, l.facts.length-1);
@@ -413,6 +458,7 @@ app.addEventListener('click', function(e){
   const act = el.getAttribute('data-act');
   if (act==='home'){ view={kind:'home'}; render(); return; }
   if (act==='cards'){ openCards(el.getAttribute('data-id')); return; }
+  if (act==='intro'){ showIntro(+el.getAttribute('data-unit')); return; }
   if (act==='stage' || act==='go'){ startStage(el.getAttribute('data-id')); return; }
   if (act==='prev'){ cardsState.index=Math.max(0,cardsState.index-1); markSeen(cardsState.index); render(); return; }
   if (act==='next'){ cardsState.index=Math.min(cardsState.lesson.facts.length-1,cardsState.index+1); markSeen(cardsState.index); render(); return; }
